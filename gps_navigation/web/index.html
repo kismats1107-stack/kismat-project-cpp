@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GPS Navigation Simulator</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <!-- Tab Navigation -->
+    <header class="topbar">
+      <div class="app-brand">GPS NAVIGATOR</div>
+      <nav class="tabs">
+        <button class="tab active" data-tab="map-view">◆ Map</button>
+        <button class="tab" data-tab="dashboard-view">◆ Dashboard</button>
+        <button class="tab" data-tab="settings-view">◆ Settings</button>
+      </nav>
+      <div class="topbar-stats">
+        <div class="chip"><span>Time</span><strong id="live-clock">00:00:00</strong></div>
+        <div class="chip"><span>Traffic</span><strong id="live-traffic">OFF</strong></div>
+        <div class="chip"><span>Reroute</span><strong id="live-reroute">IDLE</strong></div>
+      </div>
+    </header>
+
+    <!-- TAB 1: MAP VIEW -->
+    <section id="map-view" class="tab-content active">
+      <section class="dashboard-strip">
+        <article class="panel metric-card metric-card-a">
+          <span class="metric-label">Route</span>
+          <strong id="metric-route">Ready</strong>
+          <p id="metric-route-desc">No active route</p>
+        </article>
+        <article class="panel metric-card metric-card-b">
+          <span class="metric-label">Algorithm</span>
+          <strong id="metric-map">None</strong>
+          <p id="metric-map-desc">Select algorithm to begin</p>
+        </article>
+        <article class="panel metric-card metric-card-c">
+          <span class="metric-label">Traffic</span>
+          <strong id="metric-traffic">Paused</strong>
+          <p id="metric-traffic-desc">Blocked: 0 roads</p>
+        </article>
+        <article class="panel metric-card metric-card-d">
+          <span class="metric-label">Performance</span>
+          <strong id="metric-perf">0.00ms</strong>
+          <p id="metric-perf-desc">Algorithm execution time</p>
+        </article>
+      </section>
+
+      <section class="workspace">
+        <aside class="panel dashboard-panel">
+          <h2>Mission Control</h2>
+          <div class="button-grid">
+            <button id="btn-dijkstra">▶ Run Dijkstra</button>
+            <button id="btn-astar">▶ Run A*</button>
+            <button id="btn-compare">▶ Compare</button>
+            <button id="btn-traffic">▶ Toggle Traffic</button>
+            <button id="btn-reset">▶ Reset</button>
+            <button id="btn-reroute">▶ Auto Route</button>
+          </div>
+          <div class="mini-info">
+            <div class="mini-info-row"><span>Source</span><strong id="info-src">None</strong></div>
+            <div class="mini-info-row"><span>Destination</span><strong id="info-dst">None</strong></div>
+            <div class="mini-info-row"><span>Mode</span><strong>Map Mode</strong></div>
+            <div class="mini-info-row"><span>Frame</span><strong id="live-updates">0</strong></div>
+          </div>
+        </aside>
+
+        <section class="panel map-panel">
+          <div class="section-heading">
+            <h2>Live Map</h2>
+            <span>Interactive city grid - 54 nodes</span>
+          </div>
+          <canvas id="map" width="1000" height="680" aria-label="GPS map simulator"></canvas>
+        </section>
+
+        <aside class="panel summary">
+          <h2>Route Data</h2>
+          <div id="summary"></div>
+          <div class="activity-panel">
+            <div class="activity-header">
+              <span>Activity</span>
+              <strong id="activity-state">Standby</strong>
+            </div>
+            <div id="activity-log" class="activity-log"></div>
+          </div>
+          <div class="legend">
+            <div><span class="swatch swatch-path"></span>Path</div>
+            <div><span class="swatch swatch-road"></span>Road</div>
+            <div><span class="swatch swatch-blocked"></span>Blocked</div>
+            <div><span class="swatch swatch-source"></span>Src</div>
+            <div><span class="swatch swatch-destination"></span>Dst</div>
+          </div>
+        </aside>
+      </section>
+    </section>
+
+    <!-- TAB 2: DASHBOARD -->
+    <section id="dashboard-view" class="tab-content">
+      <div style="padding: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; grid-auto-rows: max-content;">
+        
+        <!-- System Stats -->
+        <div class="panel" style="padding: 20px; grid-column: 1 / 3;">
+          <h2>▸ System Status</h2>
+          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px;">
+            <div style="padding: 12px; border: 1px solid var(--neon-green); background: rgba(0, 255, 136, 0.05);">
+              <div style="color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;">Uptime</div>
+              <div style="color: var(--neon-green); font-size: 1.4rem; font-weight: 900; margin-top: 6px;" id="uptime">0s</div>
+            </div>
+            <div style="padding: 12px; border: 1px solid var(--neon-cyan); background: rgba(0, 255, 200, 0.05);">
+              <div style="color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;">Routes</div>
+              <div style="color: var(--neon-cyan); font-size: 1.4rem; font-weight: 900; margin-top: 6px;" id="route-count">0</div>
+            </div>
+            <div style="padding: 12px; border: 1px solid var(--neon-pink); background: rgba(255, 0, 110, 0.05);">
+              <div style="color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;">Reroutes</div>
+              <div style="color: var(--neon-pink); font-size: 1.4rem; font-weight: 900; margin-top: 6px;" id="reroute-count">0</div>
+            </div>
+            <div style="padding: 12px; border: 1px solid var(--neon-purple); background: rgba(176, 26, 255, 0.05);">
+              <div style="color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;">Frames</div>
+              <div style="color: var(--neon-purple); font-size: 1.4rem; font-weight: 900; margin-top: 6px;" id="frame-count">0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Algorithm Comparison -->
+        <div class="panel" style="padding: 20px;">
+          <h2>◆ Algorithm: Dijkstra</h2>
+          <div style="display: grid; gap: 10px; margin-top: 14px;">
+            <div style="padding: 10px; border-left: 3px solid var(--neon-green); background: rgba(0, 255, 136, 0.06);">
+              <div style="color: var(--muted); font-size: 0.8rem;">Time</div>
+              <div style="color: var(--neon-green); font-weight: 700;" id="dijkstra-time">-- ms</div>
+            </div>
+            <div style="padding: 10px; border-left: 3px solid var(--neon-green); background: rgba(0, 255, 136, 0.06);">
+              <div style="color: var(--muted); font-size: 0.8rem;">Distance</div>
+              <div style="color: var(--neon-green); font-weight: 700;" id="dijkstra-dist">-- units</div>
+            </div>
+            <div style="padding: 10px; border-left: 3px solid var(--neon-green); background: rgba(0, 255, 136, 0.06);">
+              <div style="color: var(--muted); font-size: 0.8rem;">Nodes</div>
+              <div style="color: var(--neon-green); font-weight: 700;" id="dijkstra-nodes">-- </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- A* Algorithm -->
+        <div class="panel" style="padding: 20px;">
+          <h2>◆ Algorithm: A*</h2>
+          <div style="display: grid; gap: 10px; margin-top: 14px;">
+            <div style="padding: 10px; border-left: 3px solid var(--neon-cyan); background: rgba(0, 255, 200, 0.06);">
+              <div style="color: var(--muted); font-size: 0.8rem;">Time</div>
+              <div style="color: var(--neon-cyan); font-weight: 700;" id="astar-time">-- ms</div>
+            </div>
+            <div style="padding: 10px; border-left: 3px solid var(--neon-cyan); background: rgba(0, 255, 200, 0.06);">
+              <div style="color: var(--muted); font-size: 0.8rem;">Distance</div>
+              <div style="color: var(--neon-cyan); font-weight: 700;" id="astar-dist">-- units</div>
+            </div>
+            <div style="padding: 10px; border-left: 3px solid var(--neon-cyan); background: rgba(0, 255, 200, 0.06);">
+              <div style="color: var(--muted); font-size: 0.8rem;">Nodes</div>
+              <div style="color: var(--neon-cyan); font-weight: 700;" id="astar-nodes">-- </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Performance Benchmark -->
+        <div class="panel" style="padding: 20px; grid-column: 1 / 3;">
+          <h2>▸ Performance Benchmark</h2>
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px;">
+            <div style="padding: 12px; border: 1px solid var(--neon-green); background: rgba(0, 255, 136, 0.05); border-radius: 0;">
+              <div style="color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px;">Avg Time</div>
+              <div style="color: var(--neon-green); font-size: 1.2rem; font-weight: 700;" id="benchmark-avg-time">0.00ms</div>
+            </div>
+            <div style="padding: 12px; border: 1px solid var(--neon-cyan); background: rgba(0, 255, 200, 0.05); border-radius: 0;">
+              <div style="color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px;">Fastest</div>
+              <div style="color: var(--neon-cyan); font-size: 1.2rem; font-weight: 700;" id="benchmark-fastest">0.00ms</div>
+            </div>
+            <div style="padding: 12px; border: 1px solid var(--neon-pink); background: rgba(255, 0, 110, 0.05); border-radius: 0;">
+              <div style="color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px;">Slowest</div>
+              <div style="color: var(--neon-pink); font-size: 1.2rem; font-weight: 700;" id="benchmark-slowest">0.00ms</div>
+            </div>
+          </div>
+          <div style="margin-top: 14px; padding: 12px; background: rgba(10, 15, 30, 0.8); border-left: 3px solid var(--neon-green);">
+            <div style="color: var(--muted); font-size: 0.85rem; line-height: 1.6; font-family: 'IBM Plex Mono', monospace;">
+              <div id="benchmark-summary">No benchmarks yet. Compute routes to generate data.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Traffic Analysis -->
+        <div class="panel" style="padding: 20px;">
+          <h2>▸ Traffic Analysis</h2>
+          <div style="display: grid; gap: 10px; margin-top: 14px;">
+            <div style="padding: 10px; border-left: 3px solid var(--neon-pink); background: rgba(255, 0, 110, 0.06);">
+              <div style="color: var(--muted); font-size: 0.8rem;">Blocked Roads</div>
+              <div style="color: var(--neon-pink); font-weight: 700;" id="traffic-blocked">0 / 81</div>
+            </div>
+            <div style="padding: 10px; border-left: 3px solid var(--neon-pink); background: rgba(255, 0, 110, 0.06);">
+              <div style="color: var(--muted); font-size: 0.8rem;">Congestion</div>
+              <div style="color: var(--neon-pink); font-weight: 700;" id="traffic-congestion">0%</div>
+            </div>
+            <div style="padding: 10px; border-left: 3px solid var(--neon-pink); background: rgba(255, 0, 110, 0.06);">
+              <div style="color: var(--muted); font-size: 0.8rem;">Impact</div>
+              <div style="color: var(--neon-pink); font-weight: 700;" id="traffic-impact">Low</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Route History -->
+        <div class="panel" style="padding: 20px;">
+          <h2>▸ Route History</h2>
+          <div id="route-history" style="display: grid; gap: 8px; margin-top: 14px; max-height: 300px; overflow-y: auto;">
+            <div style="padding: 8px; background: rgba(10, 15, 30, 0.8); border-left: 2px solid var(--muted); color: var(--muted); font-size: 0.85rem;">No routes computed yet</div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- TAB 3: SETTINGS -->
+    <section id="settings-view" class="tab-content">
+      <div style="padding: 20px;">
+        <div class="settings-section">
+          <h3>Map Configuration</h3>
+          <div class="settings-group">
+            <label>Grid Size</label>
+            <input type="text" value="9×6 nodes (54 total)" disabled />
+          </div>
+          <div class="settings-group">
+            <label>Node Spacing</label>
+            <input type="text" value="100 units horizontal, 96 units vertical" disabled />
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h3>Traffic Simulation</h3>
+          <div class="settings-group">
+            <label>Blockage Chance</label>
+            <input type="text" value="7% (5x slowdown)" disabled />
+          </div>
+          <div class="settings-group">
+            <label>Congestion Chance</label>
+            <input type="text" value="25% (1-2.5x slowdown)" disabled />
+          </div>
+          <div class="settings-group">
+            <label>Update Interval</label>
+            <input type="text" value="1500ms" disabled />
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h3>Algorithm Settings</h3>
+          <div class="settings-group">
+            <label>Dijkstra Mode</label>
+            <input type="text" value="Priority queue with O((V+E)log V)" disabled />
+          </div>
+          <div class="settings-group">
+            <label>A* Heuristic</label>
+            <input type="text" value="Euclidean distance" disabled />
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h3>Keyboard Shortcuts</h3>
+          <div class="settings-group">
+            <label>D: Run Dijkstra | A: Run A* | T: Toggle Traffic | R: Reset | Space: Compare</label>
+            <input type="text" value="Press keys in map view" disabled />
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    // Tab switching
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        const tabName = tab.dataset.tab;
+        
+        // Hide all tabs
+        document.querySelectorAll('.tab-content').forEach(content => {
+          content.classList.remove('active');
+        });
+        
+        // Remove active from all tab buttons
+        document.querySelectorAll('.tab').forEach(t => {
+          t.classList.remove('active');
+        });
+        
+        // Show selected tab
+        document.getElementById(tabName).classList.add('active');
+        tab.classList.add('active');
+      });
+    });
+  </script>
+</body>
+</html>
